@@ -6,7 +6,7 @@ import yaml
 SUB = os.environ["SUB_URL"]
 UA = {"User-Agent": "Mozilla/5.0"}
 KEEP = {"JP", "KR", "US", "CA"}
-BOT_MAX, SCAM_MAX = 20.0, 25
+BOT_MAX, SCAM_MAX = 25.0, 25
 
 def get(url, timeout=20, headers=UA, proxy=None):
     h = [urllib.request.ProxyHandler({})]
