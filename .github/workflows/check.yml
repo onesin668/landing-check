@@ -1,8 +1,9 @@
 name: landing-exit-check
 on:
-  schedule: [{cron: "7 * * * *"}]
+  schedule: [{cron: "17,47 * * * *"}]
   workflow_dispatch:
 permissions: {contents: write}
+concurrency: {group: landing, cancel-in-progress: false}
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -10,10 +11,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: mihomo
+        env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          V=$(curl -s https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | jq -r .tag_name)
-          curl -sL -o m.gz "https://github.com/MetaCubeX/mihomo/releases/download/$V/mihomo-linux-amd64-compatible-$V.gz"
-          gunzip -c m.gz > mihomo && chmod +x mihomo && ./mihomo -v
+          set -euo pipefail
+          V=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | jq -r .tag_name || true)
+          [ -n "$V" ] && [ "$V" != "null" ] || V=v1.19.36
+          echo "mihomo $V"
+          for i in 1 2 3; do
+            curl -fsSL -o m.gz "https://github.com/MetaCubeX/mihomo/releases/download/$V/mihomo-linux-amd64-compatible-$V.gz" && gunzip -t m.gz && break
+            sleep 5
+          done
+          gunzip -c m.gz > mihomo
+          chmod +x mihomo
+          ./mihomo -v
           pip install -q pyyaml
       - name: check
         env: {SUB_URL: "${{ secrets.SUB_URL }}"}
@@ -23,4 +33,5 @@ jobs:
           git config user.name landing-bot; git config user.email landing-bot@users.noreply.github.com
           git add landing.json report.json
           git diff --cached --quiet || git commit -m "update $(date -u +%FT%TZ)"
+          git pull --rebase -q || true
           git push
